@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PyRunner</title>
+<style>
+  :root {
+    --bg:        #0f0f17;
+    --surface:   #1a1a2e;
+    --surface2:  #16213e;
+    --border:    #2a2a4a;
+    --accent:    #7c83fd;
+    --accent2:   #a78bfa;
+    --green:     #4ade80;
+    --red:       #f87171;
+    --yellow:    #fbbf24;
+    --text:      #e2e8f0;
+    --muted:     #64748b;
+    --code-bg:   #0d1117;
+    --code-fg:   #c9d1d9;
+    --stdout-fg: #86efac;
+    --stderr-fg: #fca5a5;
+    --radius:    10px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-size: 14px; min-height: 100vh; display: flex; flex-direction: column;
+  }
+  header {
+    background: var(--surface); border-bottom: 1px solid var(--border);
+    padding: 14px 24px; display: flex; align-items: center; gap: 12px;
+  }
+  header .logo {
+    font-size: 20px; font-weight: 700;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  header .tagline { color: var(--muted); font-size: 12px; }
+  .layout {
+    display: flex; flex: 1; overflow: hidden;
+    height: calc(100vh - 57px);
+  }
+  .panel-left {
+    width: 340px; min-width: 280px; background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; overflow-y: auto;
+  }
+  .panel-section {
+    padding: 14px 16px; border-bottom: 1px solid var(--border);
+  }
+  .panel-section label {
+    display: block; font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.8px;
+    color: var(--muted); margin-bottom: 8px;
+  }
+  .section-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .section-row label { margin-bottom: 0; }
+  .btn-mini {
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .btn-mini:hover { border-color: var(--accent); }
+  input[type="text"], select {
+    width: 100%; background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: 6px; color: var(--text); padding: 8px 11px; font-size: 13px;
+    font-family: "SF Mono","Fira Code",monospace; outline: none;
+    transition: border-color .2s;
+  }
+  input[type="text"]:focus, select:focus { border-color: var(--accent); }
+  select option { background: var(--surface); }
+  .file-row { display: flex; gap: 8px; align-items: center; }
+  .file-row input { flex: 1; }
+  .btn-icon {
+    width: 34px; height: 34px; background: var(--surface2);
+    border: 1px solid var(--border); border-radius: 6px; color: var(--text);
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    font-size: 18px; transition: background .15s, border-color .15s; flex-shrink: 0;
+  }
+  .btn-icon:hover { background: var(--border); border-color: var(--accent); }
+  #filePicker { display: none; }
+  .file-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .file-item {
+    background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: 6px; padding: 7px 10px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .file-item .fname {
+    flex: 1; font-family: monospace; font-size: 12px; color: var(--accent);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .file-item .fenv {
+    font-size: 10px; color: var(--muted); background: var(--surface2);
+    padding: 2px 6px; border-radius: 4px; white-space: nowrap;
+  }
+  .file-item .rm {
+    color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px 5px;
+    border-radius: 4px; transition: color .15s, background .15s;
+  }
+  .file-item .rm:hover { color: var(--red); background: rgba(248,113,113,.12); }
+  .timeout-row { display: flex; gap: 8px; align-items: center; }
+  .timeout-row input { width: 80px; text-align: center; }
+  .timeout-row span { color: var(--muted); font-size: 12px; }
+  .btn-run {
+    margin: 14px 16px 8px; padding: 11px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none; border-radius: var(--radius); color: #fff;
+    font-size: 14px; font-weight: 700; cursor: pointer; letter-spacing: .3px;
+    transition: opacity .2s, transform .1s;
+  }
+  .btn-run:hover { opacity: .9; }
+  .btn-run:active { transform: scale(.98); }
+  .btn-run:disabled { opacity: .4; cursor: not-allowed; }
+  .progress-bar {
+    height: 3px; background: var(--border); margin: 0 16px 8px;
+    border-radius: 2px; overflow: hidden; display: none;
+  }
+  .progress-bar.active { display: block; }
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    animation: panim 1.4s ease-in-out infinite; width: 40%;
+  }
+  @keyframes panim { 0%{transform:translateX(-100%)} 100%{transform:translateX(350%)} }
+  .run-list { display: flex; flex-direction: column; gap: 6px; }
+  .run-item {
+    background: var(--code-bg); border: 1px solid var(--border);
+    border-radius: 6px; padding: 8px 10px; cursor: pointer;
+    transition: border-color .15s;
+  }
+  .run-item:hover { border-color: var(--accent); }
+  .run-item.active { border-color: var(--accent); background: var(--surface2); }
+  .run-item-header { display: flex; align-items: center; gap: 6px; }
+  .run-item .fbadge {
+    font-family: monospace; font-size: 11px; color: var(--accent);
+    flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .sdot {
+    width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+  }
+  .sdot.ok  { background: var(--green); }
+  .sdot.err { background: var(--red); }
+  .sdot.running { background: var(--yellow); animation: pulse .8s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.3} }
+  .run-meta { font-size: 10px; color: var(--muted); margin-top: 3px; }
+  .panel-right { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+  .tabs {
+    display: flex; gap: 2px; padding: 10px 16px 0;
+    background: var(--surface); border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    padding: 8px 14px; border-radius: 8px 8px 0 0; font-size: 13px;
+    cursor: pointer; color: var(--muted);
+    border: 1px solid transparent; border-bottom: none;
+    transition: color .15s, background .15s;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active { color: var(--text); background: var(--bg); border-color: var(--border); }
+  .tab .badge {
+    font-size: 10px; background: var(--accent); color: #fff;
+    border-radius: 10px; padding: 1px 6px; min-width: 18px; text-align: center;
+  }
+  .tab-content { display: none; flex: 1; overflow: auto; padding: 18px; flex-direction: column; gap: 12px; }
+  .tab-content.active { display: flex; }
+  .empty-state {
+    flex: 1; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 10px; color: var(--muted);
+  }
+  .empty-state .icon { font-size: 46px; }
+  .empty-state p { font-size: 14px; }
+  .output-block { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .obh {
+    padding: 7px 14px; font-size: 11px; font-weight: 600;
+    text-transform: uppercase; letter-spacing: .8px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .obh.out  { color: var(--stdout-fg); background: rgba(74,222,128,.05); }
+  .obh.err  { color: var(--stderr-fg); background: rgba(248,113,113,.05); }
+  .obh.src  { color: var(--accent);    background: rgba(124,131,253,.05); }
+  .output-block pre {
+    padding: 14px; font-family: "SF Mono","Fira Code",monospace;
+    font-size: 12px; line-height: 1.6; white-space: pre-wrap; word-break: break-all;
+    overflow: auto; max-height: 400px;
+  }
+  .ob-out pre { color: var(--stdout-fg); }
+  .ob-err pre { color: var(--stderr-fg); }
+  .ob-src pre { color: var(--code-fg);   }
+  .run-info-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .info-chip {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 6px; padding: 5px 12px; font-size: 12px; color: var(--text);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .chip-label { color: var(--muted); font-size: 11px; }
+  .img-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(300px,1fr)); gap: 14px; }
+  .img-card { background: var(--code-bg); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .img-card img { width: 100%; display: block; cursor: zoom-in; }
+  .img-label { padding: 6px 10px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--border); font-family: monospace; }
+  .btn-dl {
+    padding: 9px 20px; background: var(--surface2); border: 1px solid var(--accent);
+    border-radius: 8px; color: var(--accent); font-size: 13px; font-weight: 600;
+    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 8px;
+    transition: background .15s;
+  }
+  .btn-dl:hover { background: rgba(124,131,253,.15); }
+  #lightbox {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,.85);
+    z-index: 1000; align-items: center; justify-content: center; cursor: zoom-out;
+  }
+  #lightbox.open { display: flex; }
+  #lightbox img { max-width: 90vw; max-height: 90vh; border-radius: 8px; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo">&#9889; PyRunner</span>
+  <span class="tagline">Run Python &middot; Capture Output &middot; Export PDF</span>
+</header>
+
+<div class="layout">
+
+  <!-- LEFT PANEL -->
+  <div class="panel-left">
+
+    <div class="panel-section">
+      <label>Add Python File</label>
+      <div class="file-row">
+        <input type="text" id="filePathInput" placeholder="/absolute/path/to/script.py" />
+        <button class="btn-icon" id="browseBtn" type="button" title="Browse files">&#128194;</button>
+        <button class="btn-icon" id="addBtn" type="button" title="Add">+</button>
+      </div>
+      <input type="file" id="filePicker" accept=".py" multiple />
+    </div>
+
+    <div class="panel-section">
+      <label>Conda Environment</label>
+      <select id="envSelect">
+        <option value="">Loading…</option>
+      </select>
+    </div>
+
+    <div class="panel-section">
+      <label>Timeout</label>
+      <div class="timeout-row">
+        <input type="text" id="timeoutInput" value="120" />
+        <span>seconds per file</span>
+      </div>
+    </div>
+
+    <div class="panel-section" style="flex:1">
+      <label>Queue (<span id="queueCount">0</span>)</label>
+      <div class="file-list" id="fileList">
+        <div style="color:var(--muted);font-size:12px;margin-top:4px">No files added yet.</div>
+      </div>
+    </div>
+
+    <button class="btn-run" id="runBtn" type="button" disabled>&#9654; Run All Files</button>
+    <div class="progress-bar" id="progressBar"><div class="progress-bar-fill"></div></div>
+
+    <div class="panel-section">
+      <div class="section-row">
+        <label>History</label>
+        <button id="refreshJobsBtn" class="btn-mini" type="button">Refresh Jobs</button>
+      </div>
+      <div class="run-list" id="runList">
+        <div style="color:var(--muted);font-size:12px">No runs yet.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="panel-right">
+    <div class="tabs">
+      <div class="tab active" data-tab="output">
+        Output <span class="badge" id="badge-output">0</span>
+      </div>
+      <div class="tab" data-tab="images">
+        Figures <span class="badge" id="badge-images">0</span>
+      </div>
+      <div class="tab" data-tab="source">Source</div>
+      <div class="tab" data-tab="pdf">PDF</div>
+    </div>
+
+    <div class="tab-content active" id="tab-output">
+      <div class="empty-state"><div class="icon">&#128013;</div><p>Add files and press Run</p></div>
+    </div>
+    <div class="tab-content" id="tab-images">
+      <div class="empty-state"><div class="icon">&#128202;</div><p>No figures captured yet</p></div>
+    </div>
+    <div class="tab-content" id="tab-source">
+      <div class="empty-state"><div class="icon">&#128196;</div><p>Run a file to see its source</p></div>
+    </div>
+    <div class="tab-content" id="tab-pdf">
+      <div class="empty-state"><div class="icon">&#128209;</div><p>PDFs appear here after each run</p></div>
+    </div>
+  </div>
+</div>
+
+<div id="lightbox">
+  <img id="lightboxImg" src="" alt="figure" />
+</div>
+
+<script src="{{ url_for('static', filename='js/app.js') }}?v={{ app_version }}"></script>
+</body>
+</html>
